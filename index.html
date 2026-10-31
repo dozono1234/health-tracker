@@ -133,14 +133,38 @@ function setToken(t){ if(t) localStorage.setItem('gh_pat', t); else localStorage
 function getGistId(){ return GIST_ID; }
 function isEditor(){ return !!getToken(); }
 
+function describeGistError(status, forSave){
+  if(status === 401){
+    return 'トークンが無効です(期限切れ、または間違っている可能性があります)。「⚙ 設定」でトークンを登録し直してください。';
+  }
+  if(status === 403){
+    return 'アクセスが拒否されました。トークンの権限(scope: gist)が付いているか、GitHub側のアクセス制限(レート制限など)がないか確認してください。';
+  }
+  if(status === 404){
+    return forSave
+      ? 'Gistが見つかりません(削除された、またはトークンの持ち主がこのGistの作成者と異なる可能性があります)。'
+      : 'Gistが見つかりません。GIST_IDの設定を確認してください。';
+  }
+  if(status === 422){
+    return '送信内容が正しくありません(データの形式に問題がある可能性があります)。';
+  }
+  if(status >= 500){
+    return 'GitHub側で一時的な問題が発生しています(status '+status+')。しばらくしてから再度お試しください。';
+  }
+  return '通信に失敗しました(status '+status+')。';
+}
+
 async function fetchGistRecords(){
   const gistId = getGistId();
   if(!gistId){ records = []; return; }
-  const headers = {};
-  const token = getToken();
-  if(token) headers['Authorization'] = 'token '+token;
-  const res = await fetch('https://api.github.com/gists/'+gistId, {headers});
-  if(!res.ok) throw new Error('gist fetch failed: '+res.status);
+  // 閲覧はトークン無しで行う(トークンが無効でも閲覧は必ずできるようにするため)
+  let res;
+  try{
+    res = await fetch('https://api.github.com/gists/'+gistId);
+  }catch(e){
+    throw new Error('ネットワークに接続できませんでした。通信環境を確認してください。');
+  }
+  if(!res.ok) throw new Error(describeGistError(res.status, false));
   const data = await res.json();
   const file = data.files && data.files[GIST_FILENAME];
   records = (file && file.content) ? JSON.parse(file.content) : [];
@@ -150,19 +174,24 @@ async function saveGistRecords(){
   const gistId = getGistId();
   const token = getToken();
   if(!gistId || !token){ alert('保存先が設定されていません。「⚙ 設定」から設定してください。'); return false; }
+  let res;
   try{
-    const res = await fetch('https://api.github.com/gists/'+gistId, {
+    res = await fetch('https://api.github.com/gists/'+gistId, {
       method:'PATCH',
       headers:{ 'Authorization':'token '+token, 'Content-Type':'application/json' },
       body: JSON.stringify({ files: { [GIST_FILENAME]: { content: JSON.stringify(records) } } })
     });
-    if(!res.ok) throw new Error('gist save failed: '+res.status);
-    return true;
   }catch(e){
     console.error(e);
-    alert('保存に失敗しました。トークンやネット接続を確認してください。');
+    alert('保存に失敗しました。ネットワークに接続できませんでした。');
     return false;
   }
+  if(!res.ok){
+    console.error('gist save failed: '+res.status);
+    alert('保存に失敗しました。\n\n'+describeGistError(res.status, true));
+    return false;
+  }
+  return true;
 }
 
 function updateModeUI(){
@@ -202,7 +231,7 @@ function openSettings(){
     try{
       await fetchGistRecords();
     }catch(e){
-      document.getElementById('listCard').innerHTML = '<div class="empty">データの読み込みに失敗しました。設定を確認してください。</div>';
+      document.getElementById('listCard').innerHTML = '<div class="empty">データの読み込みに失敗しました。<br>'+escapeHtml(e.message)+'</div>';
       return;
     }
     renderList();
@@ -232,7 +261,7 @@ async function init(){
   try{
     await fetchGistRecords();
   }catch(e){
-    document.getElementById('listCard').innerHTML = '<div class="empty">データの読み込みに失敗しました。ネット接続や設定を確認してください。</div>';
+    document.getElementById('listCard').innerHTML = '<div class="empty">データの読み込みに失敗しました。<br>'+escapeHtml(e.message)+'</div>';
     return;
   }
   renderList();
