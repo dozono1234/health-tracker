@@ -51,6 +51,7 @@
   .period-btn{border:none;background:var(--accent-weak);color:var(--accent);border-radius:999px;min-width:44px;padding:10px 0;font-size:17px;line-height:1;cursor:pointer;transition:transform .12s ease,opacity .12s ease;}
   .period-btn:active{transform:scale(.96);}
   .period-btn:disabled{opacity:.4;cursor:default;}
+  @media (max-width:380px){ .period-btn{min-width:38px;} }
   .fab{position:fixed;right:18px;bottom:22px;background:var(--accent);color:#fff;border:none;border-radius:999px;padding:14px 20px;font-size:14.5px;font-weight:600;box-shadow:0 4px 14px rgba(37,99,235,.35);cursor:pointer;z-index:10;transition:transform .12s ease;}
   .fab:active{transform:scale(.96);}
   .overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;}
@@ -100,7 +101,7 @@
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
       <button class="period-btn" id="prevYear">«</button>
       <button class="period-btn" id="prevPeriod">‹</button>
-      <span id="periodLabel" style="flex:1;text-align:center;font-size:12.5px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums;"></span>
+      <span id="periodLabel" style="flex:1;min-width:0;text-align:center;font-size:12.5px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums;"></span>
       <button class="period-btn" id="nextPeriod">›</button>
       <button class="period-btn" id="nextYear">»</button>
     </div>
@@ -455,8 +456,9 @@ function renderCharts(){
   const months = monthsFrom(windowStart);
 
   const label = document.getElementById('periodLabel');
-  // 月は2桁にそろえる。1桁と2桁で文字幅が変わると表示が左右に動いて見えるため。
-  const ymText = (mo)=> mo.year+'年'+String(mo.month).padStart(2,'0')+'月';
+  // 期間表示は短く、月は2桁にそろえる。長い表示だとボタンと合わせて横幅が
+  // 足りず、1桁と2桁でも文字幅が変わって表示が左右に動いて見えるため。
+  const ymText = (mo)=> mo.year+'/'+String(mo.month).padStart(2,'0');
   label.textContent = ymText(months[0])+' – '+ymText(months[11]);
   const startYM = ymOf(months[0]);
   const minYM = earliestYM();
@@ -487,7 +489,11 @@ function renderCharts(){
     wrap.innerHTML = '<div class="chart-title"><span class="dot" style="background:'+color+'"></span>'+meta.label+' ('+meta.unit+')</div>';
     if(!inWindow){
       const e = document.createElement('div');
-      e.className = 'empty'; e.style.padding = '18px 4px';
+      e.className = 'empty';
+      // データが無い期間でもグラフと同じ高さを保ち、カードが伸び縮みしないようにする
+      e.style.height = (selectedKey ? 220 : 120)+'px';
+      e.style.display = 'flex'; e.style.alignItems = 'center'; e.style.justifyContent = 'center';
+      e.style.padding = '0 4px';
       e.textContent = 'この期間のデータがありません';
       wrap.appendChild(e);
       grid.appendChild(wrap);
