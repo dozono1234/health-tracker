@@ -74,7 +74,10 @@
       <h1>健康記録</h1>
       <div class="sub" id="subLabel">体重・血糖値・血圧・HbA1c</div>
     </div>
-    <button class="iconbtn" id="settingsBtn" style="border:1px solid var(--border);font-size:16px;">⚙ 設定</button>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+      <button class="iconbtn" id="pdfBtn" style="border:1px solid var(--border);font-size:12px;white-space:nowrap;">PDFで出力</button>
+      <button class="iconbtn" id="settingsBtn" style="border:1px solid var(--border);font-size:16px;white-space:nowrap;">⚙ 設定</button>
+    </div>
   </div>
 </header>
 <main id="app">
@@ -105,7 +108,6 @@
       <div style="display:flex;gap:6px;">
         <button class="iconbtn" id="importBtn" style="border:1px solid var(--border);font-size:12px;">CSVを取り込む</button>
         <button class="iconbtn" id="exportBtn" style="border:1px solid var(--border);font-size:12px;">CSVで書き出す</button>
-        <button class="iconbtn" id="pdfBtn" style="border:1px solid var(--border);font-size:12px;">PDFで出力</button>
       </div>
       <input type="file" id="importFile" accept=".csv,text/csv" style="display:none;">
     </div>
