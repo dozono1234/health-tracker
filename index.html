@@ -5,17 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>健康記録</title>
 <style>
+  /* 色は青〜スレート系を基調に統一。項目の色は明るさをそろえた4色。 */
   :root{
-    --bg:#f7f7f8; --card:#ffffff; --text:#1a1a1a; --sub:#6b6b6b;
-    --border:#e4e4e7; --accent:#2563eb; --accent-weak:#eaf1ff;
-    --danger:#dc2626; --danger-weak:#fde8e8; --shadow:0 1px 3px rgba(0,0,0,.08);
-    --weight:#2563eb; --glucose:#dc7a11; --bp:#16a34a; --hba1c:#9333ea;
+    --bg:#f4f7fb; --card:#ffffff; --text:#1e293b; --sub:#64748b;
+    --border:#e2e8f0; --accent:#2563eb; --accent-weak:#e3edff;
+    --danger:#ef4444; --danger-weak:#fee2e2; --shadow:0 1px 3px rgba(30,41,59,.07);
+    --weight:#3b82f6; --glucose:#f59e0b; --bp:#10b981; --hba1c:#8b5cf6;
   }
   @media (prefers-color-scheme: dark){
     :root{
-      --bg:#17181a; --card:#232426; --text:#f0f0f0; --sub:#9a9a9a;
-      --border:#35363a; --accent:#5b8dfb; --accent-weak:#1d2b4d;
-      --danger:#f87171; --danger-weak:#3a1d1d; --shadow:0 1px 3px rgba(0,0,0,.4);
+      --bg:#0f172a; --card:#1e293b; --text:#e2e8f0; --sub:#94a3b8;
+      --border:#334155; --accent:#60a5fa; --accent-weak:#243b5a;
+      --danger:#f87171; --danger-weak:#3f1d24; --shadow:0 1px 3px rgba(0,0,0,.35);
+      --weight:#60a5fa; --glucose:#fbbf24; --bp:#34d399; --hba1c:#a78bfa;
     }
   }
   *{box-sizing:border-box;}
@@ -26,7 +28,7 @@
   main{padding:8px 16px 16px;max-width:640px;margin:0 auto;}
   section{margin-top:18px;}
   h2{font-size:14px;color:var(--sub);margin:0 0 8px;font-weight:600;}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:12px;}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:12px;}
   .chart-grid{display:grid;grid-template-columns:1fr;gap:10px;}
   @media (min-width:520px){ .chart-grid{grid-template-columns:1fr 1fr;} }
   .chart-card{padding:10px 10px 6px;}
@@ -38,28 +40,32 @@
   .row:last-child{border-bottom:none;}
   .row .date{font-size:12.5px;color:var(--sub);width:74px;flex-shrink:0;}
   .row .vals{flex:1;font-size:13.5px;display:flex;flex-wrap:wrap;gap:6px;}
-  .tag{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:2px 6px;font-size:12px;white-space:nowrap;}
-  .row .actions{display:flex;gap:4px;flex-shrink:0;}
-  .iconbtn{border:none;background:none;color:var(--sub);font-size:15px;padding:4px 6px;cursor:pointer;border-radius:8px;}
-  .iconbtn:active{background:var(--border);}
+  .tag{background:var(--accent-weak);color:var(--text);border-radius:999px;padding:3px 8px;font-size:12px;white-space:nowrap;}
+  .row .actions{display:flex;gap:6px;flex-shrink:0;}
+  .row .actions .iconbtn{min-width:36px;padding:7px 0;text-align:center;}
+  .row .actions [data-act="del"]{background:var(--danger-weak);color:var(--danger);}
+  .iconbtn{border:none;background:var(--accent-weak);color:var(--accent);font-size:12.5px;font-weight:600;padding:8px 12px;cursor:pointer;border-radius:999px;white-space:nowrap;transition:transform .12s ease;}
+  .iconbtn:active{transform:scale(.96);}
   .current-month-btn{border:none;background:var(--accent-weak);color:var(--accent);border-radius:999px;padding:8px 16px;font-size:12.5px;font-weight:600;white-space:nowrap;flex-shrink:0;cursor:pointer;transition:transform .12s ease;}
   .current-month-btn:active{transform:scale(.96);}
   .period-btn{border:none;background:var(--accent-weak);color:var(--accent);border-radius:999px;min-width:44px;padding:10px 0;font-size:17px;line-height:1;cursor:pointer;transition:transform .12s ease,opacity .12s ease;}
   .period-btn:active{transform:scale(.96);}
   .period-btn:disabled{opacity:.4;cursor:default;}
-  .fab{position:fixed;right:18px;bottom:22px;background:var(--accent);color:#fff;border:none;border-radius:28px;padding:14px 20px;font-size:14.5px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;z-index:10;}
-  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;}
+  .fab{position:fixed;right:18px;bottom:22px;background:var(--accent);color:#fff;border:none;border-radius:999px;padding:14px 20px;font-size:14.5px;font-weight:600;box-shadow:0 4px 14px rgba(37,99,235,.35);cursor:pointer;z-index:10;transition:transform .12s ease;}
+  .fab:active{transform:scale(.96);}
+  .overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;}
   .sheet{background:var(--card);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 18px 24px;max-height:88vh;overflow-y:auto;}
   .sheet h3{margin:0 0 12px;font-size:16px;}
   label{display:block;font-size:12.5px;color:var(--sub);margin:12px 0 4px;}
-  input[type=date],input[type=number],input[type=text]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:15px;}
+  input[type=date],input[type=number],input[type=text],input[type=password]{width:100%;padding:10px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:15px;outline:none;}
+  input[type=date]:focus,input[type=number]:focus,input[type=text]:focus,input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-weak);}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
   .btnrow{display:flex;gap:8px;margin-top:18px;}
-  button.primary{flex:1;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:12px;font-size:14.5px;font-weight:600;cursor:pointer;}
-  button.secondary{flex:1;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:14.5px;cursor:pointer;}
+  button.primary{flex:1;background:var(--accent);color:#fff;border:none;border-radius:999px;padding:12px;font-size:14.5px;font-weight:600;cursor:pointer;}
+  button.secondary{flex:1;background:var(--accent-weak);color:var(--accent);border:none;border-radius:999px;padding:12px;font-size:14.5px;font-weight:600;cursor:pointer;}
   button:disabled{opacity:.5;}
-  button.deletebtn{background:var(--danger-weak);color:var(--danger);border:none;border-radius:10px;padding:10px;font-size:13.5px;width:100%;margin-top:10px;cursor:pointer;}
-  button.ghost{background:none;border:1px dashed var(--border);color:var(--accent);border-radius:10px;padding:10px;font-size:13.5px;width:100%;margin-top:14px;cursor:pointer;}
+  button.deletebtn{background:var(--danger-weak);color:var(--danger);border:none;border-radius:999px;padding:10px;font-size:13.5px;font-weight:600;width:100%;margin-top:10px;cursor:pointer;}
+  button.ghost{background:var(--accent-weak);border:none;color:var(--accent);border-radius:999px;padding:10px;font-size:13.5px;font-weight:600;width:100%;margin-top:14px;cursor:pointer;}
   .notice{font-size:12px;color:var(--sub);text-align:center;margin-top:8px;min-height:14px;}
   .thumb{width:100%;max-height:160px;object-fit:contain;border-radius:10px;margin-top:8px;background:var(--bg);}
   .banner{font-size:12.5px;color:var(--sub);text-align:center;padding:30px 10px;}
@@ -80,8 +86,8 @@
       <div class="sub" id="subLabel">体重・血糖値・血圧・HbA1c</div>
     </div>
     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-      <button class="iconbtn" id="pdfBtn" style="border:1px solid var(--border);font-size:12px;white-space:nowrap;">PDFで出力</button>
-      <button class="iconbtn" id="settingsBtn" style="border:1px solid var(--border);font-size:16px;white-space:nowrap;">⚙ 設定</button>
+      <button class="iconbtn" id="pdfBtn">PDFで出力</button>
+      <button class="iconbtn" id="settingsBtn">⚙ 設定</button>
     </div>
   </div>
 </header>
@@ -104,8 +110,8 @@
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
       <h2 style="margin:0;" id="listTitle">記録一覧</h2>
       <div style="display:flex;gap:6px;">
-        <button class="iconbtn" id="importBtn" style="border:1px solid var(--border);font-size:12px;">CSVを取り込む</button>
-        <button class="iconbtn" id="exportBtn" style="border:1px solid var(--border);font-size:12px;">CSVで書き出す</button>
+        <button class="iconbtn" id="importBtn">CSVを取り込む</button>
+        <button class="iconbtn" id="exportBtn">CSVで書き出す</button>
       </div>
       <input type="file" id="importFile" accept=".csv,text/csv" style="display:none;">
     </div>
