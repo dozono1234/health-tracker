@@ -459,8 +459,12 @@ function renderCharts(){
   document.getElementById('nextYear').disabled = atDefault;
 
   const selectedMeta = selectedKey ? FIELD_META.find(m=>m.key===selectedKey) : null;
-  // 当月を含む期間を表示しているときは「当月」ボタンを出さない
-  document.getElementById('backToCurrentMonth').style.display = atDefault ? 'none' : '';
+  // 当月を含む期間を表示しているときは「当月」ボタンを出さない。
+  // display:none だと行の高さが変わってグラフが上下に動くので、
+  // 場所だけ残して見えなくする(visibility:hidden)。
+  const currentMonthBtn = document.getElementById('backToCurrentMonth');
+  currentMonthBtn.style.visibility = atDefault ? 'hidden' : 'visible';
+  currentMonthBtn.disabled = atDefault;
   grid.style.gridTemplateColumns = selectedMeta ? '1fr' : '';
 
   FIELD_META.filter(meta=> !selectedKey || meta.key===selectedKey).forEach(meta=>{
