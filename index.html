@@ -100,7 +100,7 @@
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
       <button class="period-btn" id="prevYear">«</button>
       <button class="period-btn" id="prevPeriod">‹</button>
-      <span id="periodLabel" style="flex:1;text-align:center;font-size:12.5px;color:var(--sub);white-space:nowrap;"></span>
+      <span id="periodLabel" style="flex:1;text-align:center;font-size:12.5px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums;"></span>
       <button class="period-btn" id="nextPeriod">›</button>
       <button class="period-btn" id="nextYear">»</button>
     </div>
@@ -455,7 +455,9 @@ function renderCharts(){
   const months = monthsFrom(windowStart);
 
   const label = document.getElementById('periodLabel');
-  label.textContent = months[0].year+'年'+months[0].month+'月 – '+months[11].year+'年'+months[11].month+'月';
+  // 月は2桁にそろえる。1桁と2桁で文字幅が変わると表示が左右に動いて見えるため。
+  const ymText = (mo)=> mo.year+'年'+String(mo.month).padStart(2,'0')+'月';
+  label.textContent = ymText(months[0])+' – '+ymText(months[11]);
   const startYM = ymOf(months[0]);
   const minYM = earliestYM();
   const atDefault = ymOf(windowStart) >= ymOf(defaultWindow());
