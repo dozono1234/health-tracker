@@ -93,7 +93,10 @@
         <button class="iconbtn" id="nextYear" style="border:1px solid var(--border);">»</button>
       </div>
     </div>
-    <div class="sub" id="graphHint" style="margin-bottom:8px;">グラフをタップすると、その項目のグラフと一覧だけを表示します</div>
+    <div id="graphHintRow" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+      <div class="sub" id="graphHint">グラフをタップすると、その項目のグラフと一覧だけを表示します</div>
+      <button class="iconbtn" id="backToCurrentMonth" style="border:1px solid var(--border);font-size:12px;white-space:nowrap;flex-shrink:0;">当月に戻る</button>
+    </div>
     <div class="chart-grid" id="chartGrid"></div>
   </section>
   <section>
@@ -249,6 +252,10 @@ function openSettings(){
 async function init(){
   document.getElementById('settingsBtn').onclick = openSettings;
   document.getElementById('backBtn').onclick = backToAll;
+  document.getElementById('backToCurrentMonth').onclick = ()=>{
+    windowStart = defaultWindow(); // 当月を含む期間(今年1月〜12月)に戻す
+    renderCharts();
+  };
   document.getElementById('addBtn').onclick = () => openForm(null);
   document.getElementById('exportBtn').onclick = exportCsv;
   document.getElementById('importBtn').onclick = ()=> document.getElementById('importFile').click();
@@ -454,7 +461,8 @@ function renderCharts(){
   const selectedMeta = selectedKey ? FIELD_META.find(m=>m.key===selectedKey) : null;
   document.getElementById('detailBar').style.display = selectedMeta ? 'flex' : 'none';
   document.getElementById('detailTitle').textContent = selectedMeta ? selectedMeta.label+'だけを表示中' : '';
-  document.getElementById('graphHint').style.display = selectedMeta ? 'none' : '';
+  document.getElementById('graphHintRow').style.display = selectedMeta ? 'none' : 'flex'; // 「当月に戻る」は元の画面だけ
+  document.getElementById('backToCurrentMonth').disabled = atDefault;
   grid.style.gridTemplateColumns = selectedMeta ? '1fr' : '';
 
   FIELD_META.filter(meta=> !selectedKey || meta.key===selectedKey).forEach(meta=>{
