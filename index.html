@@ -78,7 +78,7 @@
   </div>
 </header>
 <main id="app">
-  <section>
+  <section id="graphSection">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
       <h2 style="margin:0;">グラフ</h2>
       <div style="display:flex;align-items:center;gap:6px;">
@@ -246,8 +246,8 @@ async function init(){
   document.getElementById('importBtn').onclick = ()=> document.getElementById('importFile').click();
   document.getElementById('importFile').onchange = importCsv;
   document.getElementById('pdfBtn').onclick = exportPdf;
-  document.getElementById('prevPeriod').onclick = ()=>{ windowStart = shiftMonths(windowStart, -1); renderCharts(); };
-  document.getElementById('nextPeriod').onclick = ()=>{ windowStart = clampToDefault(shiftMonths(windowStart, 1)); renderCharts(); };
+  document.getElementById('prevPeriod').onclick = ()=> changeMonth(-1);
+  document.getElementById('nextPeriod').onclick = ()=> changeMonth(1);
   document.getElementById('prevYear').onclick = ()=>{ windowStart = shiftMonths(windowStart, -12); renderCharts(); };
   document.getElementById('nextYear').onclick = ()=>{ windowStart = clampToDefault(shiftMonths(windowStart, 12)); renderCharts(); };
 
@@ -350,6 +350,54 @@ function earliestYM(){
   });
   return min;
 }
+
+// グラフ表示期間を1か月ずらす。‹ › ボタンとスワイプで共通。
+// 未来側は既定の期間(今年1月開始)まで、過去側は一番古い記録の月まで。
+function changeMonth(delta){
+  if(delta < 0){
+    const minYM = earliestYM();
+    if(minYM === null || minYM >= ymOf(windowStart)) return;
+    windowStart = shiftMonths(windowStart, -1);
+  } else {
+    const next = clampToDefault(shiftMonths(windowStart, 1));
+    if(ymOf(next) === ymOf(windowStart)) return;
+    windowStart = next;
+  }
+  renderCharts();
+}
+
+// グラフ部分の左右スワイプで表示期間を1か月ずつ移動する。
+// 左スワイプで翌月側、右スワイプで前月側。ボタン・入力欄の上、
+// 画面端(ブラウザの戻るジェスチャ)、複数指のタッチでは反応しない。
+let swipeStart = null;
+let suppressClickUntil = 0;
+document.addEventListener('touchstart', (ev)=>{
+  swipeStart = null;
+  if(ev.touches.length !== 1) return;
+  const t = ev.touches[0];
+  if(t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
+  const el = ev.target;
+  if(!el.closest || !el.closest('#graphSection')) return;
+  if(el.closest('input, select, textarea, button')) return;
+  swipeStart = {x: t.clientX, y: t.clientY, time: Date.now()};
+}, {passive: true});
+document.addEventListener('touchend', (ev)=>{
+  if(!swipeStart || ev.changedTouches.length !== 1){ swipeStart = null; return; }
+  const t = ev.changedTouches[0];
+  const dx = t.clientX - swipeStart.x;
+  const dy = t.clientY - swipeStart.y;
+  const dt = Date.now() - swipeStart.time;
+  swipeStart = null;
+  if(dt > 1000 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  suppressClickUntil = Date.now() + 500; // スワイプ終わりのタップでボタンを押さないようにする
+  changeMonth(dx < 0 ? 1 : -1); // 左スワイプ: 翌月側、右スワイプ: 前月側
+}, {passive: true});
+document.addEventListener('click', (ev)=>{
+  if(Date.now() < suppressClickUntil){
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+}, true);
 
 function renderCharts(){
   const grid = document.getElementById('chartGrid');
