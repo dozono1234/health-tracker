@@ -78,6 +78,10 @@
   </div>
 </header>
 <main id="app">
+  <div id="detailBar" style="display:none;align-items:center;gap:10px;margin-top:10px;">
+    <button class="iconbtn" id="backBtn" style="border:1px solid var(--border);font-size:13px;">← 元の画面に戻る</button>
+    <span id="detailTitle" style="font-size:14px;font-weight:600;"></span>
+  </div>
   <section id="graphSection">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
       <h2 style="margin:0;">グラフ</h2>
@@ -89,11 +93,12 @@
         <button class="iconbtn" id="nextYear" style="border:1px solid var(--border);">»</button>
       </div>
     </div>
+    <div class="sub" id="graphHint" style="margin-bottom:8px;">グラフをタップすると、その項目のグラフと一覧だけを表示します</div>
     <div class="chart-grid" id="chartGrid"></div>
   </section>
   <section>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-      <h2 style="margin:0;">記録一覧</h2>
+      <h2 style="margin:0;" id="listTitle">記録一覧</h2>
       <div style="display:flex;gap:6px;">
         <button class="iconbtn" id="importBtn" style="border:1px solid var(--border);font-size:12px;">CSVを取り込む</button>
         <button class="iconbtn" id="exportBtn" style="border:1px solid var(--border);font-size:12px;">CSVで書き出す</button>
@@ -114,6 +119,8 @@ let records = [];
 let editingId = null;
 let attachedPhotoDataUrl = null;
 let windowStart = { year: new Date().getFullYear(), month: 1 }; // グラフ表示期間の開始(既定=今年1月)
+let selectedKey = null; // グラフをタップして選んだ項目(null=全項目表示)
+let savedScrollY = 0; // 項目表示から戻るときのスクロール位置
 
 const FIELD_META = [
   {key:'weight', label:'体重', unit:'kg', varName:'--weight'},
@@ -241,6 +248,7 @@ function openSettings(){
 
 async function init(){
   document.getElementById('settingsBtn').onclick = openSettings;
+  document.getElementById('backBtn').onclick = backToAll;
   document.getElementById('addBtn').onclick = () => openForm(null);
   document.getElementById('exportBtn').onclick = exportCsv;
   document.getElementById('importBtn').onclick = ()=> document.getElementById('importFile').click();
@@ -268,25 +276,54 @@ async function init(){
   renderCharts();
 }
 
-function fmtVals(r){
+// グラフをタップしたら、その項目のグラフと一覧だけの表示に切り替える。
+// スワイプ終わりのタップは suppressClickUntil で抑止されるので誤って切り替わらない。
+function selectField(key){
+  if(selectedKey === key) return;
+  savedScrollY = window.scrollY;
+  selectedKey = key;
+  renderList();
+  renderCharts();
+  window.scrollTo(0, 0);
+}
+
+function backToAll(){
+  selectedKey = null;
+  renderList();
+  renderCharts();
+  window.scrollTo(0, savedScrollY);
+}
+
+function hasField(r, key){
+  if(key === 'bp') return r.systolic!=null || r.diastolic!=null;
+  return r[key]!=null;
+}
+
+function fmtVals(r, onlyKey){
   const out = [];
-  if(r.weight!=null) out.push('体重 '+r.weight+'kg');
-  if(r.glucose!=null) out.push('血糖 '+r.glucose+'mg/dL');
-  if(r.systolic!=null || r.diastolic!=null) out.push('血圧 '+(r.systolic??'-')+'/'+(r.diastolic??'-'));
-  if(r.hba1c!=null) out.push('HbA1c '+r.hba1c+'%');
+  if((!onlyKey || onlyKey==='weight') && r.weight!=null) out.push('体重 '+r.weight+'kg');
+  if((!onlyKey || onlyKey==='glucose') && r.glucose!=null) out.push('血糖 '+r.glucose+'mg/dL');
+  if((!onlyKey || onlyKey==='bp') && (r.systolic!=null || r.diastolic!=null)) out.push('血圧 '+(r.systolic??'-')+'/'+(r.diastolic??'-'));
+  if((!onlyKey || onlyKey==='hba1c') && r.hba1c!=null) out.push('HbA1c '+r.hba1c+'%');
   return out;
 }
 
 function renderList(){
   const el = document.getElementById('listCard');
-  const sorted = [...records].sort((a,b)=> a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+  const meta = selectedKey ? FIELD_META.find(m=>m.key===selectedKey) : null;
+  document.getElementById('listTitle').textContent = meta ? meta.label+'の一覧' : '記録一覧';
+  const sorted = [...records]
+    .filter(r=> !selectedKey || hasField(r, selectedKey))
+    .sort((a,b)=> a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   if(sorted.length===0){
-    el.innerHTML = '<div class="empty">まだ記録がありません。右下の「＋ 記録を追加」から始めましょう。</div>';
+    el.innerHTML = '<div class="empty">'
+      + (meta ? meta.label+'の記録がありません。' : 'まだ記録がありません。右下の「＋ 記録を追加」から始めましょう。')
+      + '</div>';
     return;
   }
   const editor = isEditor();
   el.innerHTML = sorted.map(r=>{
-    const vals = fmtVals(r).map(v=>'<span class="tag">'+v+'</span>').join('');
+    const vals = fmtVals(r, selectedKey).map(v=>'<span class="tag">'+v+'</span>').join('');
     const actions = editor
       ? '<div class="actions">'
         + '<button class="iconbtn" data-act="edit" data-id="'+r.id+'">✎</button>'
@@ -414,11 +451,22 @@ function renderCharts(){
   document.getElementById('nextPeriod').disabled = atDefault;
   document.getElementById('nextYear').disabled = atDefault;
 
-  FIELD_META.forEach(meta=>{
+  const selectedMeta = selectedKey ? FIELD_META.find(m=>m.key===selectedKey) : null;
+  document.getElementById('detailBar').style.display = selectedMeta ? 'flex' : 'none';
+  document.getElementById('detailTitle').textContent = selectedMeta ? selectedMeta.label+'だけを表示中' : '';
+  document.getElementById('graphHint').style.display = selectedMeta ? 'none' : '';
+  grid.style.gridTemplateColumns = selectedMeta ? '1fr' : '';
+
+  FIELD_META.filter(meta=> !selectedKey || meta.key===selectedKey).forEach(meta=>{
     const data = seriesFor(meta.key);
     const inWindow = data.some(d=> monthPos(d.date, months)!=null);
     const wrap = document.createElement('div');
     wrap.className = 'card chart-card';
+    if(!selectedKey){
+      wrap.style.cursor = 'pointer';
+      wrap.title = meta.label+'だけを表示';
+      wrap.onclick = ()=> selectField(meta.key);
+    }
     const color = getComputedStyle(document.documentElement).getPropertyValue(meta.varName).trim() || '#2563eb';
     wrap.innerHTML = '<div class="chart-title"><span class="dot" style="background:'+color+'"></span>'+meta.label+' ('+meta.unit+')</div>';
     if(!inWindow){
@@ -429,7 +477,7 @@ function renderCharts(){
       grid.appendChild(wrap);
     } else {
       const canvas = document.createElement('canvas');
-      canvas.height = 120;
+      canvas.height = selectedKey ? 220 : 120; // 項目表示ではグラフを大きくする
       wrap.appendChild(canvas);
       grid.appendChild(wrap);
       requestAnimationFrame(()=> drawChart(canvas, data, meta, months));
