@@ -579,7 +579,9 @@ function drawChart(canvas, data, meta, months){
 
   ctx.clearRect(0,0,w,cssH);
 
-  function xAt(pos){ return padL + plotW * (pos/11); }
+  // pos は期間開始からの月数(0〜12未満)。12か月分を12等分しないと
+  // 最後の月(12月など)が右端からはみ出して見切れる。
+  function xAt(pos){ return padL + plotW * (pos/12); }
   function yAt(v){ return padT + plotH - ( (v-min)/(max-min) )*plotH; }
 
   // reference band (e.g. HbA1c normal range)
@@ -609,8 +611,12 @@ function drawChart(canvas, data, meta, months){
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
     ctx.fillStyle = subColor; ctx.font = '8px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(String(mo.month), x, cssH-4);
+    ctx.fillText(String(mo.month), xAt(idx + 0.5), cssH-4); // 月のラベルはその月の真ん中に置く
   });
+  // 期間の右端(最後の月の終わり)の線
+  ctx.strokeStyle = subColor; ctx.globalAlpha = .15; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(xAt(12), padT); ctx.lineTo(xAt(12), padT+plotH); ctx.stroke();
+  ctx.globalAlpha = 1;
 
   function drawLine(key2, color, checkRef){
     const pts = points.filter(d=> (key2 ? d.value2 : d.value) != null)
