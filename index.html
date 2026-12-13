@@ -46,7 +46,7 @@
   .row .actions [data-act="del"]{background:var(--danger-weak);color:var(--danger);}
   .iconbtn{border:none;background:var(--accent-weak);color:var(--accent);font-size:12.5px;font-weight:600;padding:8px 12px;cursor:pointer;border-radius:999px;white-space:nowrap;transition:transform .12s ease;}
   .iconbtn:active{transform:scale(.96);}
-  .current-month-btn,.all-month-btn{border:none;background:var(--accent-weak);color:var(--accent);border-radius:999px;padding:8px 16px;font-size:12.5px;font-weight:600;white-space:nowrap;flex-shrink:0;cursor:pointer;transition:transform .12s ease;}
+  .current-month-btn,.all-month-btn{border:none;background:var(--accent-weak);color:var(--accent);border-radius:999px;min-width:64px;padding:8px 0;text-align:center;font-size:12.5px;font-weight:600;white-space:nowrap;flex-shrink:0;cursor:pointer;transition:transform .12s ease;}
   .current-month-btn:active,.all-month-btn:active{transform:scale(.96);}
   .all-month-btn[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--accent);}
   .all-month-btn:disabled{opacity:.4;cursor:default;}
@@ -492,6 +492,7 @@ function renderCharts(){
   document.getElementById('nextYear').disabled = showAll || atDefault;
   const allBtn = document.getElementById('allPeriodBtn');
   allBtn.setAttribute('aria-pressed', showAll ? 'true' : 'false');
+  allBtn.textContent = showAll ? '年' : '全体'; // 全体表示中は年(12か月)表示に戻るボタンになる
   allBtn.disabled = minYM === null;
 
   const selectedMeta = selectedKey ? FIELD_META.find(m=>m.key===selectedKey) : null;
@@ -499,7 +500,7 @@ function renderCharts(){
   // display:none だと行の高さが変わってグラフが上下に動くので、
   // 場所だけ残して見えなくする(visibility:hidden)。
   const currentMonthBtn = document.getElementById('backToCurrentMonth');
-  const hideCurrent = atDefault && !showAll; // 全体表示中は当月へ戻れるよう出す
+  const hideCurrent = atDefault || showAll; // 全体表示中は「年」ボタンで戻れるので当月は出さない
   currentMonthBtn.style.visibility = hideCurrent ? 'hidden' : 'visible';
   currentMonthBtn.disabled = hideCurrent;
   grid.style.gridTemplateColumns = selectedMeta ? '1fr' : '';
