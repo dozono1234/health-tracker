@@ -46,8 +46,10 @@
   .row .actions [data-act="del"]{background:var(--danger-weak);color:var(--danger);}
   .iconbtn{border:none;background:var(--accent-weak);color:var(--accent);font-size:12.5px;font-weight:600;padding:8px 12px;cursor:pointer;border-radius:999px;white-space:nowrap;transition:transform .12s ease;}
   .iconbtn:active{transform:scale(.96);}
-  .current-month-btn{border:none;background:var(--accent-weak);color:var(--accent);border-radius:999px;padding:8px 16px;font-size:12.5px;font-weight:600;white-space:nowrap;flex-shrink:0;cursor:pointer;transition:transform .12s ease;}
-  .current-month-btn:active{transform:scale(.96);}
+  .current-month-btn,.all-month-btn{border:none;background:var(--accent-weak);color:var(--accent);border-radius:999px;padding:8px 16px;font-size:12.5px;font-weight:600;white-space:nowrap;flex-shrink:0;cursor:pointer;transition:transform .12s ease;}
+  .current-month-btn:active,.all-month-btn:active{transform:scale(.96);}
+  .all-month-btn[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--accent);}
+  .all-month-btn:disabled{opacity:.4;cursor:default;}
   .period-btn{border:none;background:var(--accent-weak);color:var(--accent);border-radius:999px;min-width:44px;padding:10px 0;font-size:17px;line-height:1;cursor:pointer;transition:transform .12s ease,opacity .12s ease;}
   .period-btn:active{transform:scale(.96);}
   .period-btn:disabled{opacity:.4;cursor:default;}
@@ -96,7 +98,10 @@
   <section id="graphSection">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
       <h2 style="margin:0;">グラフ</h2>
-      <button class="current-month-btn" id="backToCurrentMonth">当月</button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="current-month-btn" id="backToCurrentMonth">当月</button>
+        <button class="all-month-btn" id="allPeriodBtn" aria-pressed="false">全体</button>
+      </div>
     </div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
       <button class="period-btn" id="prevYear">«</button>
@@ -131,6 +136,7 @@ let attachedPhotoDataUrl = null;
 let windowStart = { year: new Date().getFullYear(), month: 1 }; // グラフ表示期間の開始(既定=今年1月)
 let selectedKey = null; // グラフをタップして選んだ項目(null=全項目表示)
 let savedScrollY = 0; // 項目表示から戻るときのスクロール位置
+let showAll = false; // グラフの全体表示(一番古い記録の月〜今年12月)
 
 const FIELD_META = [
   {key:'weight', label:'体重', unit:'kg', varName:'--weight'},
@@ -259,7 +265,12 @@ function openSettings(){
 async function init(){
   document.getElementById('settingsBtn').onclick = openSettings;
   document.getElementById('backToCurrentMonth').onclick = ()=>{
+    showAll = false;
     windowStart = defaultWindow(); // 当月を含む期間(今年1月〜12月)に戻す
+    renderCharts();
+  };
+  document.getElementById('allPeriodBtn').onclick = ()=>{
+    showAll = !showAll; // 全体表示の切り替え。戻ると元の期間表示に戻る
     renderCharts();
   };
   document.getElementById('addBtn').onclick = () => openForm(null);
@@ -367,10 +378,10 @@ function seriesFor(key){
 
 function daysInMonth(y,m){ return new Date(y, m, 0).getDate(); }
 
-function monthsFrom(start){
+function monthsFrom(start, count){
   const months = [];
   const base = start.year*12 + (start.month-1);
-  for(let i=0;i<12;i++){
+  for(let i=0;i<(count || 12);i++){
     const totalM = base + i;
     months.push({ year: Math.floor(totalM/12), month: (totalM%12)+1 });
   }
@@ -402,9 +413,21 @@ function earliestYM(){
   return min;
 }
 
+// グラフに表示する月の並び。全体表示では一番古い記録の月から今年12月まで。
+function currentMonths(){
+  if(!showAll) return monthsFrom(windowStart);
+  const minYM = earliestYM();
+  if(minYM === null) return monthsFrom(windowStart);
+  const startYear = Math.floor((minYM - 1) / 12);
+  const start = { year: startYear, month: minYM - startYear*12 };
+  const endYM = defaultWindow().year*12 + 12;
+  return monthsFrom(start, Math.max(1, endYM - minYM + 1));
+}
+
 // グラフ表示期間を1か月ずらす。‹ › ボタンとスワイプで共通。
 // 未来側は既定の期間(今年1月開始)まで、過去側は一番古い記録の月まで。
 function changeMonth(delta){
+  if(showAll) return; // 全体表示中は期間をずらさない
   if(delta < 0){
     const minYM = earliestYM();
     if(minYM === null || minYM >= ymOf(windowStart)) return;
@@ -453,28 +476,32 @@ document.addEventListener('click', (ev)=>{
 function renderCharts(){
   const grid = document.getElementById('chartGrid');
   grid.innerHTML = '';
-  const months = monthsFrom(windowStart);
+  const months = currentMonths();
 
   const label = document.getElementById('periodLabel');
   // 期間表示は短く、月は2桁にそろえる。長い表示だとボタンと合わせて横幅が
   // 足りず、1桁と2桁でも文字幅が変わって表示が左右に動いて見えるため。
   const ymText = (mo)=> mo.year+'/'+String(mo.month).padStart(2,'0');
-  label.textContent = ymText(months[0])+' – '+ymText(months[11]);
-  const startYM = ymOf(months[0]);
+  label.textContent = ymText(months[0])+' – '+ymText(months[months.length - 1]);
+  const startYM = ymOf(windowStart);
   const minYM = earliestYM();
   const atDefault = ymOf(windowStart) >= ymOf(defaultWindow());
-  document.getElementById('prevPeriod').disabled = !(minYM!==null && minYM < startYM);
-  document.getElementById('prevYear').disabled = !(minYM!==null && minYM < startYM);
-  document.getElementById('nextPeriod').disabled = atDefault;
-  document.getElementById('nextYear').disabled = atDefault;
+  document.getElementById('prevPeriod').disabled = showAll || !(minYM!==null && minYM < startYM);
+  document.getElementById('prevYear').disabled = showAll || !(minYM!==null && minYM < startYM);
+  document.getElementById('nextPeriod').disabled = showAll || atDefault;
+  document.getElementById('nextYear').disabled = showAll || atDefault;
+  const allBtn = document.getElementById('allPeriodBtn');
+  allBtn.setAttribute('aria-pressed', showAll ? 'true' : 'false');
+  allBtn.disabled = minYM === null;
 
   const selectedMeta = selectedKey ? FIELD_META.find(m=>m.key===selectedKey) : null;
   // 当月を含む期間を表示しているときは「当月」ボタンを出さない。
   // display:none だと行の高さが変わってグラフが上下に動くので、
   // 場所だけ残して見えなくする(visibility:hidden)。
   const currentMonthBtn = document.getElementById('backToCurrentMonth');
-  currentMonthBtn.style.visibility = atDefault ? 'hidden' : 'visible';
-  currentMonthBtn.disabled = atDefault;
+  const hideCurrent = atDefault && !showAll; // 全体表示中は当月へ戻れるよう出す
+  currentMonthBtn.style.visibility = hideCurrent ? 'hidden' : 'visible';
+  currentMonthBtn.disabled = hideCurrent;
   grid.style.gridTemplateColumns = selectedMeta ? '1fr' : '';
 
   FIELD_META.filter(meta=> !selectedKey || meta.key===selectedKey).forEach(meta=>{
@@ -593,9 +620,9 @@ function drawChart(canvas, data, meta, months){
 
   ctx.clearRect(0,0,w,cssH);
 
-  // pos は期間開始からの月数(0〜12未満)。12か月分を12等分しないと
-  // 最後の月(12月など)が右端からはみ出して見切れる。
-  function xAt(pos){ return padL + plotW * (pos/12); }
+  // pos は期間開始からの月数(0〜月数未満)。月数で等分しないと
+  // 最後の月が右端からはみ出して見切れる。
+  function xAt(pos){ return padL + plotW * (pos/months.length); }
   function yAt(v){ return padT + plotH - ( (v-min)/(max-min) )*plotH; }
 
   // reference band (e.g. HbA1c normal range)
@@ -614,22 +641,29 @@ function drawChart(canvas, data, meta, months){
     ctx.fillText(Math.round(v), padL-4, y+3);
   }
 
-  // month gridlines + labels (fixed 12-month window)
+  // 月の縦線とラベル。全体表示で月数が多いときは間引いて、1月には年も付ける。
+  const labelStep = Math.max(1, Math.ceil(months.length / 12));
   months.forEach((mo,idx)=>{
     const x = xAt(idx);
-    ctx.strokeStyle = subColor;
-    ctx.globalAlpha = (mo.month===1) ? .45 : .15;
-    ctx.lineWidth = (mo.month===1) ? 1.2 : 1;
-    ctx.setLineDash(mo.month===1 ? [] : [2,2]);
-    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT+plotH); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = subColor; ctx.font = '8px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(String(mo.month), xAt(idx + 0.5), cssH-4); // 月のラベルはその月の真ん中に置く
+    if(months.length <= 24 || mo.month===1){
+      ctx.strokeStyle = subColor;
+      ctx.globalAlpha = (mo.month===1) ? .45 : .15;
+      ctx.lineWidth = (mo.month===1) ? 1.2 : 1;
+      ctx.setLineDash(mo.month===1 ? [] : [2,2]);
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT+plotH); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    if(mo.month===1 || idx % labelStep === 0){
+      ctx.fillStyle = subColor; ctx.font = '8px sans-serif'; ctx.textAlign = 'center';
+      const text = (months.length > 12 && mo.month===1)
+        ? String(mo.year).slice(2)+'/1' : String(mo.month);
+      ctx.fillText(text, xAt(idx + 0.5), cssH-4); // 月のラベルはその月の真ん中に置く
+    }
   });
   // 期間の右端(最後の月の終わり)の線
   ctx.strokeStyle = subColor; ctx.globalAlpha = .15; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(xAt(12), padT); ctx.lineTo(xAt(12), padT+plotH); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(xAt(months.length), padT); ctx.lineTo(xAt(months.length), padT+plotH); ctx.stroke();
   ctx.globalAlpha = 1;
 
   function drawLine(key2, color, checkRef){
@@ -742,7 +776,7 @@ function buildPrintableHtml(){
   let html = '<h1 style="font-size:20px;margin:0 0 4px;">健康記録</h1>';
   html += '<div style="font-size:12px;color:#555;margin-bottom:18px;">作成日: '+dateStr+'</div>';
   html += '<h2 style="font-size:14px;margin:18px 0 8px;">グラフ</h2>';
-  const months = monthsFrom(windowStart);
+  const months = currentMonths(); // 画面の表示期間(全体表示を含む)に合わせる
   html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">';
   FIELD_META.forEach(meta=>{
     const data = seriesFor(meta.key);
@@ -791,7 +825,7 @@ async function exportPdf(){
     area.querySelectorAll('canvas[data-key]').forEach(canvas=>{
       const key = canvas.dataset.key;
       const meta = FIELD_META.find(m=>m.key===key);
-      drawChart(canvas, seriesFor(key), meta, monthsFrom(windowStart));
+      drawChart(canvas, seriesFor(key), meta, currentMonths());
     });
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
 
