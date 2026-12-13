@@ -642,11 +642,27 @@ function drawChart(canvas, data, meta, months){
     ctx.fillText(Math.round(v), padL-4, y+3);
   }
 
-  // 月の縦線とラベル。全体表示で月数が多いときは間引いて、1月には年も付ける。
-  const labelStep = Math.max(1, Math.ceil(months.length / 12));
-  months.forEach((mo,idx)=>{
-    const x = xAt(idx);
-    if(months.length <= 24 || mo.month===1){
+  if(months.length > 12){
+    // 全体表示では、1月の年の縦線と年の表示だけにする(月の目盛りは出さない)。
+    ctx.fillStyle = subColor; ctx.font = '8.5px sans-serif'; ctx.textAlign = 'center';
+    months.forEach((mo,idx)=>{
+      if(mo.month !== 1) return;
+      const x = xAt(idx);
+      ctx.strokeStyle = subColor; ctx.globalAlpha = .45; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT+plotH); ctx.stroke();
+      ctx.globalAlpha = 1;
+      const yearMonths = Math.min(12, months.length - idx);
+      ctx.fillText(String(mo.year), xAt(idx + yearMonths/2), cssH-4); // 年はその年の真ん中に置く
+    });
+    if(months[0].month !== 1){
+      // 最初の年が途中から始まる場合は、その年の表示だけ左端の区間に出す
+      const firstYearMonths = 13 - months[0].month;
+      ctx.fillText(String(months[0].year), xAt(firstYearMonths/2), cssH-4);
+    }
+  } else {
+    // 通常表示では月の縦線とラベルを出す。
+    months.forEach((mo,idx)=>{
+      const x = xAt(idx);
       ctx.strokeStyle = subColor;
       ctx.globalAlpha = (mo.month===1) ? .45 : .15;
       ctx.lineWidth = (mo.month===1) ? 1.2 : 1;
@@ -654,14 +670,10 @@ function drawChart(canvas, data, meta, months){
       ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT+plotH); ctx.stroke();
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
-    }
-    if(mo.month===1 || idx % labelStep === 0){
       ctx.fillStyle = subColor; ctx.font = '8px sans-serif'; ctx.textAlign = 'center';
-      const text = (months.length > 12 && mo.month===1)
-        ? String(mo.year).slice(2)+'/1' : String(mo.month);
-      ctx.fillText(text, xAt(idx + 0.5), cssH-4); // 月のラベルはその月の真ん中に置く
-    }
-  });
+      ctx.fillText(String(mo.month), xAt(idx + 0.5), cssH-4); // 月のラベルはその月の真ん中に置く
+    });
+  }
   // 期間の右端(最後の月の終わり)の線
   ctx.strokeStyle = subColor; ctx.globalAlpha = .15; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(xAt(months.length), padT); ctx.lineTo(xAt(months.length), padT+plotH); ctx.stroke();
