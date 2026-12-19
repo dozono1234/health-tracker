@@ -7,6 +7,7 @@
 <style>
   /* 色は青〜スレート系を基調に統一。項目の色は明るさをそろえた4色。 */
   :root{
+    --header-h:64px; /* 上部ヘッダーの高さ。実際の高さはJSで測って上書きする */
     --bg:#f4f7fb; --card:#ffffff; --text:#1e293b; --sub:#64748b;
     --border:#e2e8f0; --accent:#2563eb; --accent-weak:#e3edff;
     --danger:#ef4444; --danger-weak:#fee2e2; --shadow:0 1px 3px rgba(30,41,59,.07);
@@ -27,6 +28,11 @@
   .sub{color:var(--sub);font-size:12.5px;}
   main{padding:8px 16px 16px;max-width:640px;margin:0 auto;}
   section{margin-top:18px;}
+  /* グラフと記録一覧の見出し。スクロールしても上部ヘッダーの下に張り付く。
+     次のセクションが来ると押し出されて、そのセクションの見出しに替わる。
+     左右はmainの余白ぶん広げて、下の内容が透けて見えないようにする。 */
+  .sticky-head{position:sticky;top:var(--header-h);z-index:4;background:var(--bg);margin:0 -16px;padding:0 16px 8px;}
+  .sticky-head.stuck{box-shadow:0 8px 10px -8px rgba(30,41,59,.3);}
   h2{font-size:14px;color:var(--sub);margin:0 0 8px;font-weight:600;}
   .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:12px;}
   .chart-grid{display:grid;grid-template-columns:1fr;gap:10px;}
@@ -96,24 +102,26 @@
 </header>
 <main id="app">
   <section id="graphSection">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-      <h2 style="margin:0;">グラフ</h2>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <button class="current-month-btn" id="backToCurrentMonth">当月</button>
-        <button class="all-month-btn" id="allPeriodBtn" aria-pressed="false">全体</button>
+    <div class="sticky-head" id="graphHead">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <h2 style="margin:0;">グラフ</h2>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="current-month-btn" id="backToCurrentMonth">当月</button>
+          <button class="all-month-btn" id="allPeriodBtn" aria-pressed="false">全体</button>
+        </div>
       </div>
-    </div>
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
-      <button class="period-btn" id="prevYear">«</button>
-      <button class="period-btn" id="prevPeriod">‹</button>
-      <span id="periodLabel" style="flex:1;min-width:0;text-align:center;font-size:12.5px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums;"></span>
-      <button class="period-btn" id="nextPeriod">›</button>
-      <button class="period-btn" id="nextYear">»</button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="period-btn" id="prevYear">«</button>
+        <button class="period-btn" id="prevPeriod">‹</button>
+        <span id="periodLabel" style="flex:1;min-width:0;text-align:center;font-size:12.5px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums;"></span>
+        <button class="period-btn" id="nextPeriod">›</button>
+        <button class="period-btn" id="nextYear">»</button>
+      </div>
     </div>
     <div class="chart-grid" id="chartGrid"></div>
   </section>
   <section>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+    <div class="sticky-head" id="listHead" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
       <h2 style="margin:0;" id="listTitle">記録一覧</h2>
       <div style="display:flex;gap:6px;">
         <button class="iconbtn" id="importBtn">CSVを取り込む</button>
@@ -121,7 +129,7 @@
       </div>
       <input type="file" id="importFile" accept=".csv,text/csv" style="display:none;">
     </div>
-    <div class="card" id="listCard" style="margin-top:8px;"></div>
+    <div class="card" id="listCard"></div>
   </section>
 </main>
 <button class="fab" id="addBtn">＋ 記録を追加</button>
@@ -262,7 +270,32 @@ function openSettings(){
   };
 }
 
+// 見出し(グラフ・記録一覧)を上部ヘッダーの下に張り付けるための設定。
+// ヘッダーの高さは端末や文字サイズで変わるので実測してCSS変数に入れる。
+// 張り付いている間だけ薄い影を付け、下の内容と区別できるようにする。
+function setupStickyHeads(){
+  const header = document.querySelector('header');
+  const heads = [document.getElementById('graphHead'), document.getElementById('listHead')];
+  function measure(){
+    document.documentElement.style.setProperty('--header-h', header.offsetHeight+'px');
+    update();
+  }
+  function update(){
+    const top = header.offsetHeight;
+    heads.forEach(h=>{
+      // 見出しの上端がヘッダーの下端に届いていて、まだ画面内にある間が「張り付き中」
+      const r = h.getBoundingClientRect();
+      h.classList.toggle('stuck', r.top <= top+0.5 && r.bottom > top);
+    });
+  }
+  window.addEventListener('resize', measure);
+  window.addEventListener('scroll', update, {passive:true});
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+  measure();
+}
+
 async function init(){
+  setupStickyHeads();
   document.getElementById('settingsBtn').onclick = openSettings;
   document.getElementById('backToCurrentMonth').onclick = ()=>{
     showAll = false;
